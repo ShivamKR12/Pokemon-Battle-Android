@@ -33,7 +33,7 @@ def tile_importer(cols, *path):
             cutout_width = surf.get_width() / cols
             for col in range(cols):
                 cutout_surf = pygame.Surface((cutout_width, surf.get_height()), pygame.SRCALPHA)
-                cutout_rect = pygame.FRect(cutout_width * col,0,cutout_width,surf.get_height())
+                cutout_rect = pygame.Rect(cutout_width * col,0,cutout_width,surf.get_height())
                 cutout_surf.blit(surf, (0,0),cutout_rect)
                 attack_frames[file_name.split('.')[0]].append(cutout_surf)
     return attack_frames

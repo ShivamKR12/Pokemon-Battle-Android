@@ -1,5 +1,11 @@
 from settings import * 
 
+def _move_rect(rect, **kwargs):
+    for _k, _v in kwargs.items():
+        setattr(rect, _k, _v)
+    return rect
+
+
 class UI:
     def __init__(self, monster, player_monsters, simple_surfs, get_input):
         self.display_surface = pygame.display.get_surface()
@@ -20,8 +26,8 @@ class UI:
         self.switch_index = 0
 
         # Touch-specific layout rectangles (Instantiated dynamically or tracked in render loops)
-        self.quad_rect = pygame.FRect(self.left + 40, self.top + 60, 400, 200)
-        self.switch_rect = pygame.FRect(self.left + 40, self.top - 140, 400, 400)
+        self.quad_rect = pygame.Rect(self.left + 40, self.top + 60, 400, 200)
+        self.switch_rect = pygame.Rect(self.left + 40, self.top - 140, 400, 400)
 
     def handle_touch(self, touch_pos):
         """Processes a single scaled tap/click point."""
@@ -70,7 +76,7 @@ class UI:
                 # Find out which visible index row was clicked
                 for i in range(len(self.available_monsters)):
                     item_y_center = self.switch_rect.top + (row_height / 2) + (row_height * i) + v_offset
-                    item_rect = pygame.FRect(self.switch_rect.left, item_y_center - (row_height / 2), self.switch_rect.width, row_height)
+                    item_rect = pygame.Rect(self.switch_rect.left, item_y_center - (row_height / 2), self.switch_rect.width, row_height)
                     
                     if item_rect.collidepoint(tx, ty):
                         self.get_input(self.state, self.available_monsters[i])
@@ -93,7 +99,7 @@ class UI:
                 i = col + 2 * row
 
                 text_surf = self.font.render(options[i], True, COLORS['black'])
-                text_rect = text_surf.get_frect(center=(x, y))
+                text_rect = text_surf.get_rect(center=(x, y))
                 self.display_surface.blit(text_surf, text_rect)
 
     def switch(self):
@@ -109,31 +115,31 @@ class UI:
             name = self.available_monsters[i].name
 
             simple_surf = self.simple_surfs[name]
-            simple_rect = simple_surf.get_frect(center=(x - 100, y))
+            simple_rect = simple_surf.get_rect(center=(x - 100, y))
 
             text_surf = self.font.render(name, True, COLORS['black'])
-            text_rect = text_surf.get_frect(midleft=(x, y))
+            text_rect = text_surf.get_rect(midleft=(x, y))
             
             if self.switch_rect.collidepoint(text_rect.center):
                 self.display_surface.blit(text_surf, text_rect)
                 self.display_surface.blit(simple_surf, simple_rect)
 
     def stats(self):
-        rect = pygame.FRect(self.left, self.top, 250, 80)
+        rect = pygame.Rect(self.left, self.top, 250, 80)
         pygame.draw.rect(self.display_surface, COLORS['white'], rect, 0, 4)
         pygame.draw.rect(self.display_surface, COLORS['gray'], rect, 4, 4)
 
         name_surf = self.font.render(self.monster.name, True, COLORS['black'])
-        name_rect = name_surf.get_frect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
+        name_rect = name_surf.get_rect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
         self.display_surface.blit(name_surf, name_rect)
 
-        health_rect = pygame.FRect(name_rect.left, name_rect.bottom + 10, rect.width * 0.9, 20)
+        health_rect = pygame.Rect(name_rect.left, name_rect.bottom + 10, rect.width * 0.9, 20)
         pygame.draw.rect(self.display_surface, COLORS['gray'], health_rect)
         self.draw_bar(health_rect, self.monster.health, self.monster.max_health)
     
     def draw_bar(self, rect, value, max_value):
         ratio = rect.width / max_value
-        progress_rect = pygame.FRect(rect.topleft, (value * ratio, rect.height))
+        progress_rect = pygame.Rect(rect.topleft, (value * ratio, rect.height))
         pygame.draw.rect(self.display_surface, COLORS['red'], progress_rect)
 
     def update(self):
@@ -156,20 +162,20 @@ class OpponentUI:
         self.font = pygame.font.Font(None, 30)
 
     def draw(self):
-        rect = pygame.FRect((0,0), (250,80)).move_to(bottomright=(self.monster.rect.left - 20, self.monster.rect.centery))
+        rect = _move_rect(pygame.Rect((0,0), (250,80)), bottomright=(self.monster.rect.left - 20, self.monster.rect.centery))
         # Fallback if it goes off-screen
         if rect.left < 10:
-            rect = pygame.FRect((0,0), (250,80)).move_to(midbottom=(self.monster.rect.centerx, self.monster.rect.top - 20))
+            rect = _move_rect(pygame.Rect((0,0), (250,80)), midbottom=(self.monster.rect.centerx, self.monster.rect.top - 20))
             
         pygame.draw.rect(self.display_surface, COLORS['white'], rect, 0, 4)
         pygame.draw.rect(self.display_surface, COLORS['gray'], rect, 4, 4)
 
         name_surf = self.font.render(self.monster.name, True, COLORS['black'])
-        name_rect = name_surf.get_frect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
+        name_rect = name_surf.get_rect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
         self.display_surface.blit(name_surf, name_rect)
 
-        health_rect = pygame.FRect(name_rect.left, name_rect.bottom + 10, rect.width * 0.9, 20)
+        health_rect = pygame.Rect(name_rect.left, name_rect.bottom + 10, rect.width * 0.9, 20)
         ratio = health_rect.width / self.monster.max_health
-        progress_rect = pygame.FRect(health_rect.topleft, (self.monster.health * ratio, health_rect.height))
+        progress_rect = pygame.Rect(health_rect.topleft, (self.monster.health * ratio, health_rect.height))
         pygame.draw.rect(self.display_surface, COLORS['gray'], health_rect)
         pygame.draw.rect(self.display_surface, COLORS['red'], progress_rect)

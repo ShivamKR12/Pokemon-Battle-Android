@@ -28,7 +28,7 @@ class Monster(pygame.sprite.Sprite, Creature):
             surf = pygame.transform.smoothscale(surf, (int(w * scale), int(h * scale)))
             
         self.image = surf 
-        self.rect = self.image.get_frect(midbottom = (WINDOW_WIDTH * 0.25, WINDOW_HEIGHT * 0.85))
+        self.rect = self.image.get_rect(midbottom = (WINDOW_WIDTH * 0.25, WINDOW_HEIGHT * 0.85))
         self.get_data(name)
     
     def __repr__(self):
@@ -46,5 +46,5 @@ class Opponent(pygame.sprite.Sprite, Creature):
             surf = pygame.transform.smoothscale(surf, (int(w * scale), int(h * scale)))
             
         self.image = surf
-        self.rect = self.image.get_frect(midbottom = (WINDOW_WIDTH * 0.75, WINDOW_HEIGHT * 0.45))
+        self.rect = self.image.get_rect(midbottom = (WINDOW_WIDTH * 0.75, WINDOW_HEIGHT * 0.45))
         self.get_data(name)

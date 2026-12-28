@@ -142,7 +142,7 @@ class Game:
     def draw_monster_floor(self):
         for sprite in self.all_sprites:
             if isinstance(sprite, Creature):
-                floor_rect = self.bg_surfs['floor'].get_frect(center = sprite.rect.midbottom + pygame.Vector2(0, -10))
+                floor_rect = self.bg_surfs['floor'].get_rect(center = sprite.rect.midbottom + pygame.Vector2(0, -10))
                 self.display_surface.blit(self.bg_surfs['floor'], floor_rect)
 
     def run(self):
@@ -194,13 +194,13 @@ class Game:
                 text = 'VICTORY' if self.state == 'victory' else 'GAME OVER'
                 color = COLORS['green'] if self.state == 'victory' else COLORS['red']
                 text_surf = font.render(text, True, color)
-                text_rect = text_surf.get_frect(center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2 - 50))
+                text_rect = text_surf.get_rect(center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2 - 50))
                 self.display_surface.blit(text_surf, text_rect)
 
                 # Change descriptive labels to match touch gestures
                 sub_font = pygame.font.Font(None, 40)
                 sub_surf = sub_font.render("Tap TOP to Restart | Tap BOTTOM to Quit", True, COLORS['gray'])
-                sub_rect = sub_surf.get_frect(center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2 + 50))
+                sub_rect = sub_surf.get_rect(center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2 + 50))
                 self.display_surface.blit(sub_surf, sub_rect)
 
                 # Touch Logic for Game States
