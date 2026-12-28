@@ -2,10 +2,8 @@ import pygame
 from os.path import join 
 from os import walk
 
-pygame.init()
-info = pygame.display.Info()
-WINDOW_WIDTH, WINDOW_HEIGHT = info.current_w, info.current_h
-pygame.quit()
+# Logical 16:9 HD canvas (scaled via pygame.SCALED | FULLSCREEN)
+WINDOW_WIDTH, WINDOW_HEIGHT = 1280, 720
 
 COLORS = {
     'black': '#000000',
