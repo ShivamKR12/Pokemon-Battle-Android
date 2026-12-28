@@ -17,6 +17,7 @@ from monster import *
 from random import choice
 from ui import *
 from attack import AttackAnimationSprite
+from android_lifecycle import LifecycleManager, is_back_event, is_edge_touch
 import sys
 
 class Game:
@@ -28,6 +29,10 @@ class Game:
         self.import_assets()
         self.bg_surfs['bg'] = pygame.transform.scale(self.bg_surfs['bg'], (WINDOW_WIDTH, WINDOW_HEIGHT))
         self.audio['music'].play(-1)
+        self.lifecycle = LifecycleManager(
+            has_audio=True,
+            on_volume_scale=self._apply_audio_duck,
+        )
         self.player_active = True
         self.state = 'battle'
         self.opponent_kills = 0
@@ -145,19 +150,35 @@ class Game:
                 floor_rect = self.bg_surfs['floor'].get_rect(center = sprite.rect.midbottom + pygame.Vector2(0, -10))
                 self.display_surface.blit(self.bg_surfs['floor'], floor_rect)
 
+    def _apply_audio_duck(self, scale):
+        if hasattr(self, 'audio'):
+            for snd in self.audio.values():
+                try:
+                    snd.set_volume(scale)
+                except Exception:
+                    pass
+
     def run(self):
         while self.running:
-            dt = self.clock.tick(60) / 1000
+            res = self.lifecycle.wait_if_paused(self.display_surface, self.clock)
+            if res == 'quit':
+                self.running = False
+                break
+            dt = min(0.05, self.clock.tick(60) / 1000)
             
             # Master Touch/Click position holder for this frame
             touch_pos = None
 
             for event in pygame.event.get():
-                if event.type == pygame.QUIT or (event.type == pygame.KEYDOWN and event.key == pygame.K_AC_BACK):
+                if self.lifecycle.handle_event(event):
+                    continue
+                if event.type == pygame.QUIT or is_back_event(event):
                     self.running = False
                 
                 # NATIVE TOUCH EVENT
                 elif event.type == pygame.FINGERDOWN:
+                    if is_edge_touch(event, bottom_margin=0.07, top_margin=0.03):
+                        continue
                     # Convert normalized (0.0 to 1.0) coordinates to layout pixel coordinates
                     touch_pos = (event.x * WINDOW_WIDTH, event.y * WINDOW_HEIGHT)
            
@@ -215,6 +236,7 @@ class Game:
 
             pygame.display.update()
         
+        self.lifecycle.shutdown()
         pygame.quit()
         sys.exit()
     
