@@ -1,13 +1,10 @@
 # main.py
 
 """
-IMPROVEMENTS TO BE MADE: 
-
-1. [FIXED] Make the text on the victory screen bigger. atleast twice the current size.
-
-2. [FIXED] Make the positionings of the monsters dynamic. so different monsters of different sizes all fit the screen, without going off-screen or overlapping with TEXT or UI etc.
-
-3. Maybe move the attack menu/buttons to the bottom of screen instead ? and have the player on the right side, at the top of the buttons/menu. This would need us to readjust the buttons, health, texts, names, etc etc etc....
+Pokemon Battle Arena for Android (pygame-ce):
+- Unique sunlit sky arena Main Menu (live animated monsters!)
+- Settings screen (Sound ON/OFF, Rounds to Win 3/5/7) persisted locally
+- Pause / Main Menu / Quit lifecycle + Android AudioManager focus/ducking
 """
 
 from settings import *
@@ -18,7 +15,10 @@ from random import choice
 from ui import *
 from attack import AttackAnimationSprite
 from android_lifecycle import LifecycleManager, is_back_event, is_edge_touch
+import json
+import os
 import sys
+
 
 class Game:
     def __init__(self):
@@ -26,60 +26,98 @@ class Game:
         self.display_surface = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SCALED | pygame.FULLSCREEN)
         self.clock = pygame.time.Clock()
         self.running = True
+
+        self.settings_path = os.path.join(os.path.expanduser("~"), ".pokemon_battle_settings.json")
+        self.settings = self._load_settings()
+        self.win_condition = self.settings['rounds']
+
         self.import_assets()
         self.bg_surfs['bg'] = pygame.transform.scale(self.bg_surfs['bg'], (WINDOW_WIDTH, WINDOW_HEIGHT))
-        self.audio['music'].play(-1)
+        self.player_active = True
+        self.state = 'menu'  # 'menu', 'settings', 'battle', 'paused', 'victory', 'game_over'
+        self._settings_return = 'menu'
+        self.opponent_kills = 0
+        self._menu_buttons = {}
+        self._menu_fonts = {
+            'title': pygame.font.Font(None, 86),
+            'sub': pygame.font.Font(None, 32),
+            'btn': pygame.font.Font(None, 42),
+            'small': pygame.font.Font(None, 28),
+        }
+
+        self.all_sprites = pygame.sprite.Group()
+        self._init_battle_entities()
+
         self.lifecycle = LifecycleManager(
             has_audio=True,
             on_volume_scale=self._apply_audio_duck,
+            on_pause=self._on_pause,
         )
-        self.player_active = True
-        self.state = 'battle'
-        self.opponent_kills = 0
-        self.win_condition = 3
+        self._apply_audio_setting()
+        self.audio['music'].play(-1)
 
-        # groups 
-        self.all_sprites = pygame.sprite.Group()
+    def _load_settings(self):
+        defaults = {'sound': True, 'rounds': 3}
+        try:
+            if os.path.exists(self.settings_path):
+                with open(self.settings_path, 'r', encoding='utf-8') as f:
+                    data = json.load(f)
+                    if 'sound' in data: defaults['sound'] = bool(data['sound'])
+                    if data.get('rounds') in (3, 5, 7): defaults['rounds'] = data['rounds']
+        except Exception:
+            pass
+        return defaults
 
-        # data 
+    def _save_settings(self):
+        try:
+            with open(self.settings_path, 'w', encoding='utf-8') as f:
+                json.dump(self.settings, f)
+        except Exception:
+            pass
+
+    def _on_pause(self):
+        self._save_settings()
+        if self.state == 'battle':
+            self.state = 'paused'
+
+    def _apply_audio_setting(self):
+        if not hasattr(self, 'audio'):
+            return
+        base = 1.0 if self.settings.get('sound', True) else 0.0
+        duck = self.lifecycle.volume_scale if hasattr(self, 'lifecycle') else 1.0
+        vol = max(0.0, min(1.0, base * duck))
+        for snd in self.audio.values():
+            try:
+                snd.set_volume(vol)
+            except Exception:
+                pass
+
+    def _apply_audio_duck(self, _scale):
+        self._apply_audio_setting()
+
+    def _init_battle_entities(self):
+        self.all_sprites.empty()
         player_monster_list = ['Sparchu', 'Jacana', 'Plumette', 'Atrox']
         self.player_monsters = [Monster(name, self.back_surfs[name]) for name in player_monster_list]
         self.monster = self.player_monsters[0]
         self.all_sprites.add(self.monster)
         opponent_name = choice(list(MONSTER_DATA.keys()))
         self.opponent = Opponent(opponent_name, self.front_surfs[opponent_name], self.all_sprites)
-
-        # ui 
         self.ui = UI(self.monster, self.player_monsters, self.simple_surfs, self.get_input)
         self.opponent_ui = OpponentUI(self.opponent)
-
-        # timers
-        self.timers = {'player end': Timer(1000, func = self.opponent_turn), 'opponent end': Timer(1000, func = self.player_turn)}
+        self.timers = {
+            'player end': Timer(1000, func=self.opponent_turn),
+            'opponent end': Timer(1000, func=self.player_turn),
+        }
 
     def reset_game(self):
         self.player_active = True
+        self.win_condition = self.settings['rounds']
         self.state = 'battle'
         self.opponent_kills = 0
+        self._init_battle_entities()
 
-        # groups 
-        self.all_sprites.empty()
-
-        # data 
-        player_monster_list = ['Sparchu', 'Jacana', 'Plumette', 'Atrox']
-        self.player_monsters = [Monster(name, self.back_surfs[name]) for name in player_monster_list]
-        self.monster = self.player_monsters[0]
-        self.all_sprites.add(self.monster)
-        opponent_name = choice(list(MONSTER_DATA.keys()))
-        self.opponent = Opponent(opponent_name, self.front_surfs[opponent_name], self.all_sprites)
-
-        # ui 
-        self.ui = UI(self.monster, self.player_monsters, self.simple_surfs, self.get_input)
-        self.opponent_ui = OpponentUI(self.opponent)
-
-        # timers
-        self.timers = {'player end': Timer(1000, func = self.opponent_turn), 'opponent end': Timer(1000, func = self.player_turn)}
-
-    def get_input(self, state, data = None):
+    def get_input(self, state, data=None):
         if state == 'attack':
             self.apply_attack(self.opponent, data)
         elif state == 'heal':
@@ -91,9 +129,9 @@ class Game:
             self.monster = data
             self.all_sprites.add(self.monster)
             self.ui.monster = self.monster
-
         elif state == 'escape':
-            self.running = False
+            self.state = 'menu'
+            return
         self.player_active = False
         self.timers['player end'].activate()
 
@@ -123,7 +161,7 @@ class Game:
     def player_turn(self):
         self.player_active = True
         if self.monster.health <= 0:
-            available_monsters = [monster for monster in self.player_monsters if monster.health > 0]
+            available_monsters = [m for m in self.player_monsters if m.health > 0]
             if available_monsters:
                 self.monster.kill()
                 self.monster = available_monsters[0]
@@ -141,22 +179,142 @@ class Game:
         self.front_surfs = folder_importer('images', 'front')
         self.bg_surfs = folder_importer('images', 'other')
         self.simple_surfs = folder_importer('images', 'simple')
-        self.attack_frames = tile_importer(4,'images', 'attacks')
+        self.attack_frames = tile_importer(4, 'images', 'attacks')
         self.audio = audio_importer('audio')
-        
+
     def draw_monster_floor(self):
         for sprite in self.all_sprites:
             if isinstance(sprite, Creature):
-                floor_rect = self.bg_surfs['floor'].get_rect(center = sprite.rect.midbottom + pygame.Vector2(0, -10))
+                floor_rect = self.bg_surfs['floor'].get_rect(center=sprite.rect.midbottom + pygame.Vector2(0, -10))
                 self.display_surface.blit(self.bg_surfs['floor'], floor_rect)
 
-    def _apply_audio_duck(self, scale):
-        if hasattr(self, 'audio'):
-            for snd in self.audio.values():
-                try:
-                    snd.set_volume(scale)
-                except Exception:
-                    pass
+    def _draw_arena_btn(self, label, rect, bg=(255, 255, 255), border=(34, 62, 108), text_color=(28, 44, 72)):
+        shadow = rect.move(0, 5)
+        pygame.draw.rect(self.display_surface, (20, 38, 68), shadow, 0, 14)
+        pygame.draw.rect(self.display_surface, bg, rect, 0, 14)
+        pygame.draw.rect(self.display_surface, border, rect, 4, 14)
+        txt = self._menu_fonts['btn'].render(label, True, text_color)
+        self.display_surface.blit(txt, txt.get_rect(center=rect.center))
+        self._menu_buttons[label] = rect
+
+    def _draw_menu(self):
+        # Bright sunlit arena backdrop with showcasing monsters (unique Battle Arena look!)
+        self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+        self.draw_monster_floor()
+        self.all_sprites.draw(self.display_surface)
+        wash = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
+        wash.fill((20, 40, 74, 130))
+        self.display_surface.blit(wash, (0, 0))
+
+        cx = WINDOW_WIDTH // 2
+        title_shadow = self._menu_fonts['title'].render("POKEMON BATTLE", True, (18, 30, 54))
+        title_surf = self._menu_fonts['title'].render("POKEMON BATTLE", True, (255, 232, 120))
+        tr = title_surf.get_rect(center=(cx, 130))
+        self.display_surface.blit(title_shadow, tr.move(4, 4))
+        self.display_surface.blit(title_surf, tr)
+
+        sub = self._menu_fonts['sub'].render(f"WIN {self.settings['rounds']} ROUNDS TO BECOME CHAMPION", True, (240, 248, 255))
+        self.display_surface.blit(sub, sub.get_rect(center=(cx, 192)))
+
+        self._menu_buttons.clear()
+        bw, bh = 310, 72
+        self._draw_arena_btn("PLAY", pygame.Rect(cx - bw // 2, 268, bw, bh), bg=(255, 224, 96), border=(28, 46, 82))
+        self._draw_arena_btn("SETTINGS", pygame.Rect(cx - bw // 2, 366, bw, bh), bg=(232, 244, 255), border=(34, 72, 122))
+        self._draw_arena_btn("QUIT", pygame.Rect(cx - bw // 2, 464, bw, bh), bg=(245, 118, 108), border=(92, 26, 26), text_color=(255, 255, 255))
+
+    def _draw_settings(self):
+        self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+        wash = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
+        wash.fill((16, 30, 58, 190))
+        self.display_surface.blit(wash, (0, 0))
+
+        cx = WINDOW_WIDTH // 2
+        card = pygame.Rect(cx - 290, 96, 580, 528)
+        pygame.draw.rect(self.display_surface, (242, 247, 255), card, 0, 20)
+        pygame.draw.rect(self.display_surface, (34, 72, 122), card, 5, 20)
+
+        t = self._menu_fonts['title'].render("SETTINGS", True, (28, 52, 92))
+        self.display_surface.blit(t, t.get_rect(center=(cx, 170)))
+
+        self._menu_buttons.clear()
+        bw, bh = 440, 72
+        s_lbl = f"SOUND: {'ON' if self.settings['sound'] else 'OFF'}"
+        r_lbl = f"ROUNDS TO WIN: {self.settings['rounds']}"
+        self._draw_arena_btn(s_lbl, pygame.Rect(cx - bw // 2, 258, bw, bh), bg=(214, 234, 255))
+        self._draw_arena_btn(r_lbl, pygame.Rect(cx - bw // 2, 356, bw, bh), bg=(214, 234, 255))
+        self._draw_arena_btn("BACK", pygame.Rect(cx - 150, 488, 300, 68), bg=(255, 224, 96))
+
+    def _draw_paused(self):
+        self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+        self.draw_monster_floor()
+        self.all_sprites.draw(self.display_surface)
+        self.ui.draw()
+        self.opponent_ui.draw()
+        wash = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
+        wash.fill((12, 22, 44, 180))
+        self.display_surface.blit(wash, (0, 0))
+
+        cx = WINDOW_WIDTH // 2
+        t = self._menu_fonts['title'].render("PAUSED", True, (255, 232, 120))
+        self.display_surface.blit(t, t.get_rect(center=(cx, 150)))
+
+        self._menu_buttons.clear()
+        bw, bh = 320, 68
+        self._draw_arena_btn("RESUME", pygame.Rect(cx - bw // 2, 230, bw, bh), bg=(255, 224, 96))
+        self._draw_arena_btn("SETTINGS", pygame.Rect(cx - bw // 2, 318, bw, bh), bg=(232, 244, 255))
+        self._draw_arena_btn("MAIN MENU", pygame.Rect(cx - bw // 2, 406, bw, bh), bg=(214, 228, 244))
+        self._draw_arena_btn("QUIT", pygame.Rect(cx - bw // 2, 494, bw, bh), bg=(245, 118, 108), border=(92, 26, 26), text_color=(255, 255, 255))
+
+    def _draw_battle_pause_pill(self):
+        rect = pygame.Rect(24, 22, 92, 44)
+        pygame.draw.rect(self.display_surface, (28, 52, 92), rect, 0, 22)
+        pygame.draw.rect(self.display_surface, (255, 232, 120), rect, 3, 22)
+        txt = self._menu_fonts['small'].render("PAUSE", True, (255, 255, 255))
+        self.display_surface.blit(txt, txt.get_rect(center=rect.center))
+        self._menu_buttons['PAUSE_PILL'] = rect
+
+    def _handle_menu_tap(self, pos):
+        for label, rect in list(self._menu_buttons.items()):
+            if rect.collidepoint(pos):
+                if self.state == 'menu':
+                    if label == 'PLAY':
+                        self.reset_game()
+                    elif label == 'SETTINGS':
+                        self._settings_return = 'menu'
+                        self.state = 'settings'
+                    elif label == 'QUIT':
+                        self.running = False
+                elif self.state == 'settings':
+                    if label.startswith('SOUND:'):
+                        self.settings['sound'] = not self.settings['sound']
+                        self._apply_audio_setting()
+                        self._save_settings()
+                    elif label.startswith('ROUNDS'):
+                        cycle = {3: 5, 5: 7, 7: 3}
+                        self.settings['rounds'] = cycle.get(self.settings['rounds'], 3)
+                        self.win_condition = self.settings['rounds']
+                        self._save_settings()
+                    elif label == 'BACK':
+                        self.state = self._settings_return
+                elif self.state == 'paused':
+                    if label == 'RESUME':
+                        self.state = 'battle'
+                    elif label == 'SETTINGS':
+                        self._settings_return = 'paused'
+                        self.state = 'settings'
+                    elif label == 'MAIN MENU':
+                        self.state = 'menu'
+                    elif label == 'QUIT':
+                        self.running = False
+                elif self.state in ('victory', 'game_over'):
+                    if label == 'PLAY AGAIN':
+                        self.reset_game()
+                    elif label == 'MAIN MENU':
+                        self.state = 'menu'
+                    elif label == 'QUIT':
+                        self.running = False
+                return True
+        return False
 
     def run(self):
         while self.running:
@@ -165,81 +323,91 @@ class Game:
                 self.running = False
                 break
             dt = min(0.05, self.clock.tick(60) / 1000)
-            
-            # Master Touch/Click position holder for this frame
-            touch_pos = None
 
+            touch_pos = None
             for event in pygame.event.get():
                 if self.lifecycle.handle_event(event):
                     continue
-                if event.type == pygame.QUIT or is_back_event(event):
+                if event.type == pygame.QUIT:
                     self.running = False
-                
-                # NATIVE TOUCH EVENT
+                elif is_back_event(event):
+                    if self.state == 'battle':
+                        self.state = 'paused'
+                    elif self.state == 'paused':
+                        self.state = 'battle'
+                    elif self.state == 'settings':
+                        self.state = self._settings_return
+                    elif self.state in ('victory', 'game_over'):
+                        self.state = 'menu'
+                    else:
+                        self.running = False
                 elif event.type == pygame.FINGERDOWN:
-                    if is_edge_touch(event, bottom_margin=0.07, top_margin=0.03):
+                    if is_edge_touch(event, bottom_margin=0.06, top_margin=0.02):
                         continue
-                    # Convert normalized (0.0 to 1.0) coordinates to layout pixel coordinates
                     touch_pos = (event.x * WINDOW_WIDTH, event.y * WINDOW_HEIGHT)
-           
-            if self.state == 'battle':
-                # Update game engines
+                elif event.type == pygame.MOUSEBUTTONUP and not getattr(event, 'touch', False):
+                    touch_pos = event.pos
+
+            if self.state == 'menu':
+                self._draw_menu()
+                if touch_pos: self._handle_menu_tap(touch_pos)
+            elif self.state == 'settings':
+                self._draw_settings()
+                if touch_pos: self._handle_menu_tap(touch_pos)
+            elif self.state == 'paused':
+                self._draw_paused()
+                if touch_pos: self._handle_menu_tap(touch_pos)
+            elif self.state == 'battle':
                 self.update_timers()
                 self.all_sprites.update(dt)
-                if self.player_active:
+                if touch_pos and self._menu_buttons.get('PAUSE_PILL') and self._menu_buttons['PAUSE_PILL'].inflate(12, 12).collidepoint(touch_pos):
+                    self.state = 'paused'
+                    touch_pos = None
+                elif self.player_active:
                     self.ui.update()
-                    # Route touch event to our touch-configured UI system
                     if touch_pos:
                         self.ui.handle_touch(touch_pos)
 
-            # Draw everything
-            self.display_surface.blit(self.bg_surfs['bg'], (0,0))
-            self.draw_monster_floor()
-            self.all_sprites.draw(self.display_surface)
-            self.ui.draw()
-            self.opponent_ui.draw()
+                self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+                self.draw_monster_floor()
+                self.all_sprites.draw(self.display_surface)
+                self.ui.draw()
+                self.opponent_ui.draw()
+                self._menu_buttons.clear()
+                self._draw_battle_pause_pill()
+            else:
+                self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+                self.draw_monster_floor()
+                self.all_sprites.draw(self.display_surface)
+                self.ui.draw()
+                self.opponent_ui.draw()
 
-            # Post Game Screens (Victory / Game Over Overlays)
-            if self.state != 'battle':
-                screen_copy = self.display_surface.copy()
-                tiny_surf = pygame.transform.smoothscale(screen_copy, (WINDOW_WIDTH // 4, WINDOW_HEIGHT // 4))
-                blur_surf = pygame.transform.smoothscale(tiny_surf, (WINDOW_WIDTH, WINDOW_HEIGHT))
-                
-                tint_surf = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT))
-                tint_surf.fill(COLORS['black'])
-                tint_surf.set_alpha(150)
-                blur_surf.blit(tint_surf, (0, 0))
-                self.display_surface.blit(blur_surf, (0, 0))
+                tint_surf = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
+                tint_surf.fill((12, 22, 40, 185))
+                self.display_surface.blit(tint_surf, (0, 0))
 
-                font = pygame.font.Font(None, 200)
-                text = 'VICTORY' if self.state == 'victory' else 'GAME OVER'
-                color = COLORS['green'] if self.state == 'victory' else COLORS['red']
-                text_surf = font.render(text, True, color)
-                text_rect = text_surf.get_rect(center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2 - 50))
-                self.display_surface.blit(text_surf, text_rect)
+                cx = WINDOW_WIDTH // 2
+                text = 'VICTORY!' if self.state == 'victory' else 'GAME OVER'
+                color = (120, 240, 145) if self.state == 'victory' else (255, 108, 102)
+                t_surf = pygame.font.Font(None, 132).render(text, True, color)
+                self.display_surface.blit(t_surf, t_surf.get_rect(center=(cx, 195)))
 
-                # Change descriptive labels to match touch gestures
-                sub_font = pygame.font.Font(None, 40)
-                sub_surf = sub_font.render("Tap TOP to Restart | Tap BOTTOM to Quit", True, COLORS['gray'])
-                sub_rect = sub_surf.get_rect(center = (WINDOW_WIDTH / 2, WINDOW_HEIGHT / 2 + 50))
-                self.display_surface.blit(sub_surf, sub_rect)
-
-                # Touch Logic for Game States
+                self._menu_buttons.clear()
+                bw, bh = 310, 68
+                self._draw_arena_btn("PLAY AGAIN", pygame.Rect(cx - bw // 2, 310, bw, bh), bg=(255, 224, 96))
+                self._draw_arena_btn("MAIN MENU", pygame.Rect(cx - bw // 2, 400, bw, bh), bg=(232, 244, 255))
+                self._draw_arena_btn("QUIT", pygame.Rect(cx - bw // 2, 490, bw, bh), bg=(245, 118, 108), border=(92, 26, 26), text_color=(255, 255, 255))
                 if touch_pos:
-                    tx, ty = touch_pos
-                    # If tapped upper half of the screen -> Restart
-                    if ty < WINDOW_HEIGHT / 2:
-                        self.reset_game()
-                    # If tapped lower half of the screen -> Quit
-                    else:
-                        self.running = False
+                    self._handle_menu_tap(touch_pos)
 
             pygame.display.update()
-        
+
+        self._save_settings()
         self.lifecycle.shutdown()
         pygame.quit()
         sys.exit()
-    
+
+
 if __name__ == '__main__':
     game = Game()
     game.run()
