@@ -28,6 +28,15 @@ class UI:
         # Touch-specific layout rectangles (Instantiated dynamically or tracked in render loops)
         self.quad_rect = pygame.Rect(self.left + 40, self.top + 60, 400, 200)
         self.switch_rect = pygame.Rect(self.left + 40, self.top - 140, 400, 400)
+        self._text_cache = {}
+
+    def _render_text(self, text, color):
+        key = (text, color)
+        surf = self._text_cache.get(key)
+        if surf is None:
+            surf = self.font.render(text, True, color)
+            self._text_cache[key] = surf
+        return surf
 
     def handle_touch(self, touch_pos):
         """Processes a single scaled tap/click point."""
@@ -98,7 +107,7 @@ class UI:
                 y = self.quad_rect.top + self.quad_rect.height / (self.rows * 2) + (self.quad_rect.height / self.rows) * row
                 i = col + 2 * row
 
-                text_surf = self.font.render(options[i], True, COLORS['black'])
+                text_surf = self._render_text(options[i], COLORS['black'])
                 text_rect = text_surf.get_rect(center=(x, y))
                 self.display_surface.blit(text_surf, text_rect)
 
@@ -117,7 +126,7 @@ class UI:
             simple_surf = self.simple_surfs[name]
             simple_rect = simple_surf.get_rect(center=(x - 100, y))
 
-            text_surf = self.font.render(name, True, COLORS['black'])
+            text_surf = self._render_text(name, COLORS['black'])
             text_rect = text_surf.get_rect(midleft=(x, y))
             
             if self.switch_rect.collidepoint(text_rect.center):
@@ -129,7 +138,7 @@ class UI:
         pygame.draw.rect(self.display_surface, COLORS['white'], rect, 0, 4)
         pygame.draw.rect(self.display_surface, COLORS['gray'], rect, 4, 4)
 
-        name_surf = self.font.render(self.monster.name, True, COLORS['black'])
+        name_surf = self._render_text(self.monster.name, COLORS['black'])
         name_rect = name_surf.get_rect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
         self.display_surface.blit(name_surf, name_rect)
 
@@ -160,6 +169,15 @@ class OpponentUI:
         self.display_surface = pygame.display.get_surface()
         self.monster = monster
         self.font = pygame.font.Font(None, 30)
+        self._text_cache = {}
+
+    def _render_text(self, text, color):
+        key = (text, color)
+        surf = self._text_cache.get(key)
+        if surf is None:
+            surf = self.font.render(text, True, color)
+            self._text_cache[key] = surf
+        return surf
 
     def draw(self):
         rect = _move_rect(pygame.Rect((0,0), (250,80)), bottomright=(self.monster.rect.left - 20, self.monster.rect.centery))
@@ -170,7 +188,7 @@ class OpponentUI:
         pygame.draw.rect(self.display_surface, COLORS['white'], rect, 0, 4)
         pygame.draw.rect(self.display_surface, COLORS['gray'], rect, 4, 4)
 
-        name_surf = self.font.render(self.monster.name, True, COLORS['black'])
+        name_surf = self._render_text(self.monster.name, COLORS['black'])
         name_rect = name_surf.get_rect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
         self.display_surface.blit(name_surf, name_rect)
 
