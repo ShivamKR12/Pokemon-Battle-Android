@@ -33,7 +33,8 @@ class Game:
 
         self.import_assets()
         self.bg_surfs['bg'] = pygame.transform.scale(self.bg_surfs['bg'], (WINDOW_WIDTH, WINDOW_HEIGHT)).convert()
-        self.bg_surfs['floor'] = self.bg_surfs['floor'].convert_alpha()
+        self.bg_surfs['floor'] = to_fast_colorkey(self.bg_surfs['floor'])
+        self.simple_surfs = {k: to_fast_colorkey(v) for k, v in self.simple_surfs.items()}
         self.player_active = True
         self.state = 'menu'  # 'menu', 'settings', 'battle', 'paused', 'victory', 'game_over'
         self._settings_return = 'menu'

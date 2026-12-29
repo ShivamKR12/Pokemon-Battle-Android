@@ -1,5 +1,6 @@
 from settings import * 
 from random import sample
+from support import to_fast_colorkey
 
 class Creature:
     def get_data(self, name):
@@ -25,9 +26,9 @@ class Monster(pygame.sprite.Sprite, Creature):
         w, h = surf.get_size()
         if w > max_w or h > max_h:
             scale = min(max_w / w, max_h / h)
-            surf = pygame.transform.smoothscale(surf, (int(w * scale), int(h * scale)))
+            surf = pygame.transform.scale(surf, (int(w * scale), int(h * scale)))
             
-        self.image = surf 
+        self.image = to_fast_colorkey(surf)
         self.rect = self.image.get_rect(midbottom = (WINDOW_WIDTH * 0.25, WINDOW_HEIGHT * 0.85))
         self.get_data(name)
     
@@ -43,8 +44,8 @@ class Opponent(pygame.sprite.Sprite, Creature):
         w, h = surf.get_size()
         if w > max_w or h > max_h:
             scale = min(max_w / w, max_h / h)
-            surf = pygame.transform.smoothscale(surf, (int(w * scale), int(h * scale)))
+            surf = pygame.transform.scale(surf, (int(w * scale), int(h * scale)))
             
-        self.image = surf
+        self.image = to_fast_colorkey(surf)
         self.rect = self.image.get_rect(midbottom = (WINDOW_WIDTH * 0.75, WINDOW_HEIGHT * 0.45))
         self.get_data(name)
