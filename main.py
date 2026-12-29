@@ -14,7 +14,7 @@ from monster import *
 from random import choice
 from ui import *
 from attack import AttackAnimationSprite
-from android_lifecycle import LifecycleManager, is_back_event, is_edge_touch
+from android_lifecycle import LifecycleManager, is_back_event, is_edge_touch, open_url
 import json
 import os
 import sys
@@ -47,6 +47,14 @@ class Game:
         self.opponent_kills = 0
         self._menu_buttons = {}
         self._menu_btn_cache = {}
+        self._social_icons = {}
+        for _k in ('itch', 'github'):
+            try:
+                _s = pygame.image.load(resource_path(os.path.join('images', 'social', f'{_k}.png'))).convert_alpha()
+                _s = pygame.transform.scale(_s, (68, 68))
+                self._social_icons[_k] = to_fast_colorkey(_s)
+            except Exception:
+                pass
         self._menu_fonts = {
             'title': pygame.font.Font(None, 86),
             'sub': pygame.font.Font(None, 32),
@@ -278,6 +286,15 @@ class Game:
         self._draw_arena_btn("SETTINGS", pygame.Rect(cx - bw // 2, 366, bw, bh), bg=(232, 244, 255), border=(34, 72, 122))
         self._draw_arena_btn("QUIT", pygame.Rect(cx - bw // 2, 464, bw, bh), bg=(245, 118, 108), border=(92, 26, 26), text_color=(255, 255, 255))
 
+        if 'itch' in self._social_icons:
+            _ir = self._social_icons['itch'].get_rect(bottomleft=(34, WINDOW_HEIGHT - 28))
+            self.display_surface.blit(self._social_icons['itch'], _ir)
+            self._menu_buttons['__ITCH__'] = _ir.inflate(14, 14)
+        if 'github' in self._social_icons:
+            _gr = self._social_icons['github'].get_rect(bottomright=(WINDOW_WIDTH - 34, WINDOW_HEIGHT - 28))
+            self.display_surface.blit(self._social_icons['github'], _gr)
+            self._menu_buttons['__GITHUB__'] = _gr.inflate(14, 14)
+
     def _draw_settings(self):
         self.display_surface.blit(self._settings_bg_dim, (0, 0))
 
@@ -329,6 +346,10 @@ class Game:
                         self.state = 'settings'
                     elif label == 'QUIT':
                         self.running = False
+                    elif label == '__ITCH__':
+                        open_url('https://shivamkr12.itch.io/')
+                    elif label == '__GITHUB__':
+                        open_url('https://github.com/ShivamKR12/Pokemon-Battle-Android')
                 elif self.state == 'settings':
                     if label.startswith('SOUND:'):
                         self.settings['sound'] = not self.settings['sound']
@@ -351,6 +372,10 @@ class Game:
                         self.state = 'menu'
                     elif label == 'QUIT':
                         self.running = False
+                    elif label == '__ITCH__':
+                        open_url('https://shivamkr12.itch.io/')
+                    elif label == '__GITHUB__':
+                        open_url('https://github.com/ShivamKR12/Pokemon-Battle-Android')
                 elif self.state in ('victory', 'game_over'):
                     if label == 'PLAY AGAIN':
                         self.reset_game()
@@ -358,6 +383,10 @@ class Game:
                         self.state = 'menu'
                     elif label == 'QUIT':
                         self.running = False
+                    elif label == '__ITCH__':
+                        open_url('https://shivamkr12.itch.io/')
+                    elif label == '__GITHUB__':
+                        open_url('https://github.com/ShivamKR12/Pokemon-Battle-Android')
                 return True
         return False
 
