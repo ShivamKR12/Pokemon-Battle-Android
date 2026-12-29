@@ -47,6 +47,7 @@ class Game:
         self.opponent_kills = 0
         self._menu_buttons = {}
         self._menu_btn_cache = {}
+        self._pressed_pos = None
         self._social_icons = {}
         for _k in ('itch', 'github'):
             try:
@@ -204,6 +205,11 @@ class Game:
             self.opponent_kills += 1
             if self.opponent_kills >= self.win_condition:
                 self.state = 'victory'
+                if self.settings.get('sound', True) and 'success' in self.audio:
+                    try:
+                        self.audio['success'].play()
+                    except Exception:
+                        pass
             else:
                 self.player_active = True
                 self.opponent.kill()
@@ -245,19 +251,37 @@ class Game:
                 floor_rect = self.bg_surfs['floor'].get_rect(center=sprite.rect.midbottom + pygame.Vector2(0, -10))
                 self.display_surface.blit(self.bg_surfs['floor'], floor_rect)
 
+    def _play_click(self):
+        if self.settings.get('sound', True) and 'click' in self.audio:
+            try:
+                self.audio['click'].play()
+            except Exception:
+                pass
+
     def _draw_arena_btn(self, label, rect, bg=(255, 255, 255), border=(34, 62, 108), text_color=(28, 44, 72)):
-        key = (label, rect.width, rect.height, bg, border, text_color)
+        pressed = bool(self._pressed_pos and rect.collidepoint(self._pressed_pos))
+        key = (label, rect.width, rect.height, bg, border, text_color, pressed)
         surf = self._menu_btn_cache.get(key)
         if surf is None:
             ck = (254, 0, 253)
             surf = pygame.Surface((rect.width, rect.height + 5)).convert()
             surf.fill(ck)
             surf.set_colorkey(ck, pygame.RLEACCEL)
-            pygame.draw.rect(surf, (20, 38, 68), (0, 5, rect.width, rect.height), 0, 14)
-            pygame.draw.rect(surf, bg, (0, 0, rect.width, rect.height), 0, 14)
-            pygame.draw.rect(surf, border, (0, 0, rect.width, rect.height), 4, 14)
+            if not pressed:
+                pygame.draw.rect(surf, (20, 38, 68), (0, 5, rect.width, rect.height), 0, 14)
+                pygame.draw.rect(surf, bg, (0, 0, rect.width, rect.height), 0, 14)
+                sheen = pygame.Rect(8, 5, max(1, rect.width - 16), max(4, rect.height // 3))
+                hi = tuple(min(255, c + 24) for c in bg)
+                pygame.draw.rect(surf, hi, sheen, 0, 10)
+                pygame.draw.rect(surf, border, (0, 0, rect.width, rect.height), 4, 14)
+                ty = rect.height // 2
+            else:
+                hi_bg = tuple(min(255, c + 18) for c in bg)
+                pygame.draw.rect(surf, hi_bg, (0, 5, rect.width, rect.height), 0, 14)
+                pygame.draw.rect(surf, border, (0, 5, rect.width, rect.height), 4, 14)
+                ty = 5 + rect.height // 2
             txt = self._menu_fonts['btn'].render(label, True, text_color)
-            surf.blit(txt, txt.get_rect(center=(rect.width // 2, rect.height // 2)))
+            surf.blit(txt, txt.get_rect(center=(rect.width // 2, ty)))
             self._menu_btn_cache[key] = surf
         self.display_surface.blit(surf, rect.topleft)
         self._menu_buttons[label] = rect
@@ -338,6 +362,7 @@ class Game:
     def _handle_menu_tap(self, pos):
         for label, rect in list(self._menu_buttons.items()):
             if rect.collidepoint(pos):
+                self._play_click()
                 if self.state == 'menu':
                     if label == 'PLAY':
                         self.reset_game()
@@ -419,7 +444,13 @@ class Game:
                     if is_edge_touch(event, bottom_margin=0.06, top_margin=0.02):
                         continue
                     touch_pos = (event.x * WINDOW_WIDTH, event.y * WINDOW_HEIGHT)
+                    self._pressed_pos = touch_pos
+                elif event.type == pygame.FINGERUP:
+                    self._pressed_pos = None
+                elif event.type == pygame.MOUSEBUTTONDOWN and not getattr(event, 'touch', False):
+                    self._pressed_pos = event.pos
                 elif event.type == pygame.MOUSEBUTTONUP and not getattr(event, 'touch', False):
+                    self._pressed_pos = None
                     touch_pos = event.pos
 
             _t0 = pygame.time.get_ticks()
