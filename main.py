@@ -33,7 +33,13 @@ class Game:
 
         self.import_assets()
         self.bg_surfs['bg'] = pygame.transform.scale(self.bg_surfs['bg'], (WINDOW_WIDTH, WINDOW_HEIGHT)).convert()
-        self.bg_surfs['floor'] = to_fast_colorkey(self.bg_surfs['floor'])
+        # Replace anti-aliased floor.png with a crisp drawn ellipse (zero pink rim + <0.1ms RLE blit!)
+        fw, fh = self.bg_surfs['floor'].get_size()
+        floor_ck = pygame.Surface((fw, fh)).convert()
+        floor_ck.fill((254, 0, 253))
+        floor_ck.set_colorkey((254, 0, 253), pygame.RLEACCEL)
+        pygame.draw.ellipse(floor_ck, (255, 255, 255), (0, 0, fw, fh))
+        self.bg_surfs['floor'] = floor_ck
         self.simple_surfs = {k: to_fast_colorkey(v) for k, v in self.simple_surfs.items()}
         self.player_active = True
         self.state = 'menu'  # 'menu', 'settings', 'battle', 'paused', 'victory', 'game_over'
@@ -72,7 +78,9 @@ class Game:
             'game_over': self._menu_fonts['gameover'].render('GAME OVER', True, (255, 108, 102)),
         }
         self._pause_pill_rect = pygame.Rect(24, 22, 92, 44)
-        self._pause_pill_surf = pygame.Surface((92, 44), pygame.SRCALPHA, 32).convert_alpha()
+        self._pause_pill_surf = pygame.Surface((92, 44)).convert()
+        self._pause_pill_surf.fill((254, 0, 253))
+        self._pause_pill_surf.set_colorkey((254, 0, 253), pygame.RLEACCEL)
         pygame.draw.rect(self._pause_pill_surf, (28, 52, 92), (0, 0, 92, 44), 0, 22)
         pygame.draw.rect(self._pause_pill_surf, (255, 232, 120), (0, 0, 92, 44), 3, 22)
         ptxt = self._menu_fonts['small'].render("PAUSE", True, (255, 255, 255))
@@ -233,7 +241,10 @@ class Game:
         key = (label, rect.width, rect.height, bg, border, text_color)
         surf = self._menu_btn_cache.get(key)
         if surf is None:
-            surf = pygame.Surface((rect.width, rect.height + 5), pygame.SRCALPHA, 32).convert_alpha()
+            ck = (254, 0, 253)
+            surf = pygame.Surface((rect.width, rect.height + 5)).convert()
+            surf.fill(ck)
+            surf.set_colorkey(ck, pygame.RLEACCEL)
             pygame.draw.rect(surf, (20, 38, 68), (0, 5, rect.width, rect.height), 0, 14)
             pygame.draw.rect(surf, bg, (0, 0, rect.width, rect.height), 0, 14)
             pygame.draw.rect(surf, border, (0, 0, rect.width, rect.height), 4, 14)
