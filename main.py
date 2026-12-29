@@ -33,11 +33,13 @@ class Game:
 
         self.import_assets()
         self.bg_surfs['bg'] = pygame.transform.scale(self.bg_surfs['bg'], (WINDOW_WIDTH, WINDOW_HEIGHT)).convert()
+        self.bg_surfs['floor'] = self.bg_surfs['floor'].convert_alpha()
         self.player_active = True
         self.state = 'menu'  # 'menu', 'settings', 'battle', 'paused', 'victory', 'game_over'
         self._settings_return = 'menu'
         self.opponent_kills = 0
         self._menu_buttons = {}
+        self._menu_btn_cache = {}
         self._menu_fonts = {
             'title': pygame.font.Font(None, 86),
             'sub': pygame.font.Font(None, 32),
@@ -45,27 +47,41 @@ class Game:
             'small': pygame.font.Font(None, 28),
             'gameover': pygame.font.Font(None, 132),
         }
-        # Pre-cache full-screen alpha washes & static pause pill (zero per-frame 3.7MB allocations!)
-        self._wash_menu = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
-        self._wash_menu.fill((20, 40, 74, 130))
-        self._wash_settings = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
-        self._wash_settings.fill((16, 30, 58, 190))
-        self._wash_paused = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
+        # Pre-bake opaque dimmed backdrops (ZERO per-frame 1280x720 alpha blending!)
+        def _baked_wash(rgba):
+            s = self.bg_surfs['bg'].copy().convert()
+            ov = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32).convert_alpha()
+            ov.fill(rgba)
+            s.blit(ov, (0, 0))
+            return s
+
+        self._menu_bg_dim = _baked_wash((20, 40, 74, 130))
+        self._settings_bg_dim = _baked_wash((16, 30, 58, 190))
+        self._wash_paused = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32).convert_alpha()
         self._wash_paused.fill((12, 22, 44, 180))
-        self._wash_gameover = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32)
+        self._wash_gameover = pygame.Surface((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SRCALPHA, 32).convert_alpha()
         self._wash_gameover.fill((12, 22, 40, 185))
+        self._title_shadow = self._menu_fonts['title'].render("POKEMON BATTLE", True, (18, 30, 54))
+        self._title_surf = self._menu_fonts['title'].render("POKEMON BATTLE", True, (255, 232, 120))
+        self._settings_title_surf = self._menu_fonts['title'].render("SETTINGS", True, (28, 52, 92))
+        self._paused_title_surf = self._menu_fonts['title'].render("PAUSED", True, (255, 232, 120))
+        self._sub_cache = {}
         self._gameover_surfs = {
             'victory': self._menu_fonts['gameover'].render('VICTORY!', True, (120, 240, 145)),
             'game_over': self._menu_fonts['gameover'].render('GAME OVER', True, (255, 108, 102)),
         }
         self._pause_pill_rect = pygame.Rect(24, 22, 92, 44)
-        self._pause_pill_surf = pygame.Surface((92, 44), pygame.SRCALPHA, 32)
+        self._pause_pill_surf = pygame.Surface((92, 44), pygame.SRCALPHA, 32).convert_alpha()
         pygame.draw.rect(self._pause_pill_surf, (28, 52, 92), (0, 0, 92, 44), 0, 22)
         pygame.draw.rect(self._pause_pill_surf, (255, 232, 120), (0, 0, 92, 44), 3, 22)
         ptxt = self._menu_fonts['small'].render("PAUSE", True, (255, 255, 255))
         self._pause_pill_surf.blit(ptxt, ptxt.get_rect(center=(46, 22)))
+        print(f"[SURF] driver={pygame.display.get_driver()} disp_bits={self.display_surface.get_bitsize()} disp_masks={self.display_surface.get_masks()} bg_bits={self.bg_surfs['bg'].get_bitsize()} bg_masks={self.bg_surfs['bg'].get_masks()} floor_bits={self.bg_surfs['floor'].get_bitsize()} floor_masks={self.bg_surfs['floor'].get_masks()}")
         self._perf_timer = 0
         self._perf_frames = 0
+        self._perf_bg = 0.0
+        self._perf_spr = 0.0
+        self._perf_ui = 0.0
         self._perf_draw = 0.0
         self._perf_flip = 0.0
 
@@ -213,29 +229,35 @@ class Game:
                 self.display_surface.blit(self.bg_surfs['floor'], floor_rect)
 
     def _draw_arena_btn(self, label, rect, bg=(255, 255, 255), border=(34, 62, 108), text_color=(28, 44, 72)):
-        shadow = rect.move(0, 5)
-        pygame.draw.rect(self.display_surface, (20, 38, 68), shadow, 0, 14)
-        pygame.draw.rect(self.display_surface, bg, rect, 0, 14)
-        pygame.draw.rect(self.display_surface, border, rect, 4, 14)
-        txt = self._menu_fonts['btn'].render(label, True, text_color)
-        self.display_surface.blit(txt, txt.get_rect(center=rect.center))
+        key = (label, rect.width, rect.height, bg, border, text_color)
+        surf = self._menu_btn_cache.get(key)
+        if surf is None:
+            surf = pygame.Surface((rect.width, rect.height + 5), pygame.SRCALPHA, 32).convert_alpha()
+            pygame.draw.rect(surf, (20, 38, 68), (0, 5, rect.width, rect.height), 0, 14)
+            pygame.draw.rect(surf, bg, (0, 0, rect.width, rect.height), 0, 14)
+            pygame.draw.rect(surf, border, (0, 0, rect.width, rect.height), 4, 14)
+            txt = self._menu_fonts['btn'].render(label, True, text_color)
+            surf.blit(txt, txt.get_rect(center=(rect.width // 2, rect.height // 2)))
+            self._menu_btn_cache[key] = surf
+        self.display_surface.blit(surf, rect.topleft)
         self._menu_buttons[label] = rect
 
     def _draw_menu(self):
-        # Bright sunlit arena backdrop with showcasing monsters (unique Battle Arena look!)
-        self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+        # Pre-baked dimmed sunlit arena backdrop + showcasing monsters (fast opaque blit!)
+        self.display_surface.blit(self._menu_bg_dim, (0, 0))
         self.draw_monster_floor()
         self.all_sprites.draw(self.display_surface)
-        self.display_surface.blit(self._wash_menu, (0, 0))
 
         cx = WINDOW_WIDTH // 2
-        title_shadow = self._menu_fonts['title'].render("POKEMON BATTLE", True, (18, 30, 54))
-        title_surf = self._menu_fonts['title'].render("POKEMON BATTLE", True, (255, 232, 120))
-        tr = title_surf.get_rect(center=(cx, 130))
-        self.display_surface.blit(title_shadow, tr.move(4, 4))
-        self.display_surface.blit(title_surf, tr)
+        tr = self._title_surf.get_rect(center=(cx, 130))
+        self.display_surface.blit(self._title_shadow, tr.move(4, 4))
+        self.display_surface.blit(self._title_surf, tr)
 
-        sub = self._menu_fonts['sub'].render(f"WIN {self.settings['rounds']} ROUNDS TO BECOME CHAMPION", True, (240, 248, 255))
+        rounds = self.settings['rounds']
+        sub = self._sub_cache.get(rounds)
+        if sub is None:
+            sub = self._menu_fonts['sub'].render(f"WIN {rounds} ROUNDS TO BECOME CHAMPION", True, (240, 248, 255))
+            self._sub_cache[rounds] = sub
         self.display_surface.blit(sub, sub.get_rect(center=(cx, 192)))
 
         self._menu_buttons.clear()
@@ -245,16 +267,14 @@ class Game:
         self._draw_arena_btn("QUIT", pygame.Rect(cx - bw // 2, 464, bw, bh), bg=(245, 118, 108), border=(92, 26, 26), text_color=(255, 255, 255))
 
     def _draw_settings(self):
-        self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
-        self.display_surface.blit(self._wash_settings, (0, 0))
+        self.display_surface.blit(self._settings_bg_dim, (0, 0))
 
         cx = WINDOW_WIDTH // 2
         card = pygame.Rect(cx - 290, 96, 580, 528)
         pygame.draw.rect(self.display_surface, (242, 247, 255), card, 0, 20)
         pygame.draw.rect(self.display_surface, (34, 72, 122), card, 5, 20)
 
-        t = self._menu_fonts['title'].render("SETTINGS", True, (28, 52, 92))
-        self.display_surface.blit(t, t.get_rect(center=(cx, 170)))
+        self.display_surface.blit(self._settings_title_surf, self._settings_title_surf.get_rect(center=(cx, 170)))
 
         self._menu_buttons.clear()
         bw, bh = 440, 72
@@ -273,8 +293,7 @@ class Game:
         self.display_surface.blit(self._wash_paused, (0, 0))
 
         cx = WINDOW_WIDTH // 2
-        t = self._menu_fonts['title'].render("PAUSED", True, (255, 232, 120))
-        self.display_surface.blit(t, t.get_rect(center=(cx, 150)))
+        self.display_surface.blit(self._paused_title_surf, self._paused_title_surf.get_rect(center=(cx, 150)))
 
         self._menu_buttons.clear()
         bw, bh = 320, 68
@@ -383,13 +402,20 @@ class Game:
                     if touch_pos:
                         self.ui.handle_touch(touch_pos)
 
+                _tb0 = pygame.time.get_ticks()
                 self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
+                _tb1 = pygame.time.get_ticks()
                 self.draw_monster_floor()
                 self.all_sprites.draw(self.display_surface)
+                _tb2 = pygame.time.get_ticks()
                 self.ui.draw()
                 self.opponent_ui.draw()
                 self._menu_buttons.clear()
                 self._draw_battle_pause_pill()
+                _tb3 = pygame.time.get_ticks()
+                self._perf_bg += (_tb1 - _tb0)
+                self._perf_spr += (_tb2 - _tb1)
+                self._perf_ui += (_tb3 - _tb2)
             else:
                 self.display_surface.blit(self.bg_surfs['bg'], (0, 0))
                 self.draw_monster_floor()
@@ -419,10 +445,10 @@ class Game:
             self._perf_flip += (_t2 - _t1)
             if _t2 - self._perf_timer >= 2000:
                 n = max(1, self._perf_frames)
-                print(f"[PERF] state={self.state} fps={self.clock.get_fps():.1f} draw={self._perf_draw/n:.1f}ms flip={self._perf_flip/n:.1f}ms")
+                print(f"[PERF] state={self.state} fps={self.clock.get_fps():.1f} draw={self._perf_draw/n:.1f}ms (bg={self._perf_bg/n:.1f} spr={self._perf_spr/n:.1f} ui={self._perf_ui/n:.1f}) flip={self._perf_flip/n:.1f}ms")
                 self._perf_timer = _t2
                 self._perf_frames = 0
-                self._perf_draw = self._perf_flip = 0.0
+                self._perf_bg = self._perf_spr = self._perf_ui = self._perf_draw = self._perf_flip = 0.0
 
         self._save_settings()
         self.lifecycle.shutdown()
