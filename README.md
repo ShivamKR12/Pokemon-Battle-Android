@@ -1,9 +1,9 @@
 <p align="center">
-  <img src="store_assets/banners/github_banner_1280x480.png" alt="Pokemon Battle Banner" width="100%"/>
+  <img src="store_assets/banners/github_banner_1280x480.png" alt="Pokemon Battle (Monster Battle) Banner" width="100%"/>
 </p>
 
-<h1 align="center">Pokemon Battle</h1>
-<p align="center"><b>Win Rounds. Become Champion.</b></p>
+<h1 align="center">Pokemon Battle (Monster Battle)</h1>
+<p align="center"><b>Choose Your Squad. Master Every Element.</b></p>
 
 <p align="center">
   <a href="https://shivamkr12.itch.io/monster-battle"><img src="https://img.shields.io/badge/Download_on-itch.io-FA5C5C?style=for-the-badge&logo=itchdotio&logoColor=white" alt="itch.io"/></a>
@@ -12,47 +12,45 @@
   <img src="https://img.shields.io/badge/Built_with-pygame--ce_2.5.7-4B8BBE?style=for-the-badge&logo=python&logoColor=white" alt="pygame-ce"/>
 </p>
 
+**Available Platforms:** Android & Desktop (Windows / Linux / macOS)
+
+> **Unsigned Desktop Build Notice:** Desktop builds are unsigned — Windows/macOS/Linux may warn before launching. Choose **More info → Run anyway**, or inspect the source code on GitHub.
+
 ## Gameplay Preview
 
 <p align="center">
-  <img src="store_assets/gifs/gameplay.gif" alt="Pokemon Battle Gameplay GIF" width="560"/>
+  <img src="store_assets/gifs/gameplay.gif" alt="Pokemon Battle (Monster Battle) Gameplay GIF" width="520"/>
 </p>
 
 ## Screenshots
 
-<table><tr><td align="center"><img src="store_assets/screenshots/01_menu.png" width="220" alt="Menu"/><br/><sub>Menu</sub></td><td align="center"><img src="store_assets/screenshots/02_settings.png" width="220" alt="Settings"/><br/><sub>Settings</sub></td><td align="center"><img src="store_assets/screenshots/03_gameplay_1.png" width="220" alt="Gameplay 1"/><br/><sub>Gameplay 1</sub></td><td align="center"><img src="store_assets/screenshots/04_attack_menu.png" width="220" alt="Attack Menu"/><br/><sub>Attack Menu</sub></td></tr></table>
+<table><tr><td align="center"><img src="store_assets/screenshots/01_menu.png" width="220" alt="Menu"/><br/><sub>Menu</sub></td><td align="center"><img src="store_assets/screenshots/02_settings.png" width="220" alt="Settings"/><br/><sub>Settings</sub></td><td align="center"><img src="store_assets/screenshots/03_gameplay_1.png" width="220" alt="Gameplay 1"/><br/><sub>Gameplay 1</sub></td><td align="center"><img src="store_assets/screenshots/04_gameplay_2.png" width="220" alt="Gameplay 2"/><br/><sub>Gameplay 2</sub></td></tr></table>
 
 ## Features
 
-- Crisp 60 FPS locked turn-based monster battles with elemental strengths & weaknesses
-- 16 unique monsters, animated attacks, team switching, and healing
-- Configurable Rounds to Win (3 / 5 / 7) and Sound toggle saved automatically
-- Sunlit sky arena UI designed cleanly for landscape Android touchscreens
-- Android lifecycle & AudioManager focus/ducking support
+- Locked **60+ FPS** turn-based elemental combat (`fire`, `water`, `plant`) with crisp attack animations
+- Cached pressed + unpressed glossy 3D sunlit-arena buttons (`v2.1.0`) with UI `click.ogg` & `success.wav` victory fanfare
+- Pre-baked dimmed menu/settings backdrops & crisp RLE-cached pause pill
+- Persistent settings for **SOUND ON/OFF** and **Rounds to Win (3 / 5 / 7)**
 
 ## Controls
 
-Tap **Attack**, **Heal**, **Switch**, or **Escape** directly in the battle panel. Tap **PAUSE** in the top-left corner for Settings, Main Menu, or Quit.
-
-## Publication Assets
-
-All ready-to-upload store materials live in [`store_assets/`](store_assets/):
-- `banners/itch_cover_630x500.png` — itch.io cover image
-- `banners/playstore_feature_1024x500.png` — Google Play Store feature graphic
-- `banners/github_banner_1280x480.png` — GitHub hero banner
-- `videos/showcase.mp4` — trimmed H.264 gameplay showcase trailer
-- `gifs/gameplay.gif` — optimized animated gameplay preview
-- `screenshots/` — clean live Android device captures
-- `PUBLISHING_COPY.md` — ready-to-paste itch.io & Play Store descriptions and tags
+Tap battle action buttons to attack, heal, switch, or escape. Tap **PAUSE** (top-left) or **Back** anytime.
 
 ## Build from Source
 
-Built automatically with **Buildozer + custom `pygame-ce 2.5.7` recipe + 2-tier GitHub Actions caching** (~2–3 min per cached push).
+Built automatically via GitHub Actions with **Buildozer + custom `pygame-ce 2.5.7` recipe + 2-tier caching** (~2–3 min per cached push).
 
 ```bash
 pip install buildozer
 buildozer -v android debug
 ```
+
+## Version Control & Contributing
+
+- [`VERSIONING.md`](VERSIONING.md) — complete SemVer, branching, commit, secret hygiene, and release rules
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — pull request & local verification workflow
+- [`CHANGELOG.md`](CHANGELOG.md) — release history (`v2.1.0`, `v2.0.0`, `v1.0.0`)
 
 ## More Games & Source
 
