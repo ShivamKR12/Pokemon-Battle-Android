@@ -8,6 +8,12 @@ Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and vers
 ### Added
 - Complete version control & release governance (`.gitignore`, `.gitattributes`, `VERSIONING.md`, `CONTRIBUTING.md`, `CHANGELOG.md`).
 
+## [2.2.0] - 2026-12-30
+
+### Added & Changed
+- Rebuilt player battle action controls into compact, glossy 3D tactile 2x2 stadium tiles (`ATTACK`, `HEAL`, `SWITCH`, `ESCAPE`), elemental attack sub-labels, pressed-sink feedback, and click SFX without overlapping monsters or attack VFX.
+- Added seamless sunlit sky-to-meadow gradient outer wings with gold hairline dividers around the centered `1280x720` arena (zero black bars).
+
 ## [2.1.0] - 2026-12-30
 
 ### Changed & Added

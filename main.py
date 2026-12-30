@@ -23,7 +23,19 @@ import sys
 class Game:
     def __init__(self):
         pygame.init()
-        self.display_surface = pygame.display.set_mode((WINDOW_WIDTH, WINDOW_HEIGHT), pygame.SCALED | pygame.FULLSCREEN)
+        _info = pygame.display.Info()
+        _pw = _info.current_w if _info.current_w > 0 else 2340
+        _ph = _info.current_h if _info.current_h > 0 else 1080
+        self._full_h = WINDOW_HEIGHT
+        self._full_w = max(WINDOW_WIDTH, int(round(WINDOW_HEIGHT * (_pw / max(1.0, float(_ph)))))) if _pw >= _ph else WINDOW_WIDTH
+        self._view_ox = (self._full_w - WINDOW_WIDTH) // 2
+        self._window_surf = pygame.display.set_mode((self._full_w, self._full_h), pygame.SCALED | pygame.FULLSCREEN)
+        self.display_surface = self._window_surf.subsurface((self._view_ox, 0, WINDOW_WIDTH, WINDOW_HEIGHT))
+        # Redirect get_surface() so UI/OpponentUI stay locked to the centered 1280x720 arena!
+        _orig_get_surface = pygame.display.get_surface
+        _inner_ref = self.display_surface
+        pygame.display.get_surface = lambda: _inner_ref
+        self._paint_outer_wings()
         self.clock = pygame.time.Clock()
         self.running = True
 
@@ -110,6 +122,7 @@ class Game:
             has_audio=True,
             on_volume_scale=self._apply_audio_duck,
             on_pause=self._on_pause,
+            on_resume=self._paint_outer_wings,
         )
         self._apply_audio_setting()
         self.audio['music'].play(-1)
@@ -150,6 +163,19 @@ class Game:
             except Exception:
                 pass
 
+    def _paint_outer_wings(self):
+        # Soft sunlit sky-to-meadow vertical gradient matching bg.png (zero black bars!)
+        if self._view_ox <= 0:
+            return
+        for y in range(self._full_h):
+            t = y / float(max(1, self._full_h - 1))
+            r = int(96 + (72 - 96) * t)
+            g = int(152 + (116 - 152) * t)
+            b = int(196 + (120 - 196) * t)
+            pygame.draw.line(self._window_surf, (r, g, b), (0, y), (self._full_w, y))
+        pygame.draw.line(self._window_surf, (255, 232, 120), (self._view_ox - 2, 0), (self._view_ox - 2, self._full_h), 2)
+        pygame.draw.line(self._window_surf, (255, 232, 120), (self._view_ox + WINDOW_WIDTH + 1, 0), (self._view_ox + WINDOW_WIDTH + 1, self._full_h), 2)
+
     def _apply_audio_duck(self, _scale):
         self._apply_audio_setting()
 
@@ -161,7 +187,7 @@ class Game:
         self.all_sprites.add(self.monster)
         opponent_name = choice(list(MONSTER_DATA.keys()))
         self.opponent = Opponent(opponent_name, self.front_surfs[opponent_name], self.all_sprites)
-        self.ui = UI(self.monster, self.player_monsters, self.simple_surfs, self.get_input)
+        self.ui = UI(self.monster, self.player_monsters, self.simple_surfs, self.get_input, on_click=self._play_click)
         self.opponent_ui = OpponentUI(self.opponent)
         self.timers = {
             'player end': Timer(1000, func=self.opponent_turn),
@@ -441,17 +467,17 @@ class Game:
                     else:
                         self.running = False
                 elif event.type == pygame.FINGERDOWN:
-                    if is_edge_touch(event, bottom_margin=0.06, top_margin=0.02):
+                    if is_edge_touch(event, bottom_margin=0.05, top_margin=0.02):
                         continue
-                    touch_pos = (event.x * WINDOW_WIDTH, event.y * WINDOW_HEIGHT)
+                    touch_pos = (event.x * self._full_w - self._view_ox, event.y * self._full_h)
                     self._pressed_pos = touch_pos
                 elif event.type == pygame.FINGERUP:
                     self._pressed_pos = None
                 elif event.type == pygame.MOUSEBUTTONDOWN and not getattr(event, 'touch', False):
-                    self._pressed_pos = event.pos
+                    self._pressed_pos = (event.pos[0] - self._view_ox, event.pos[1])
                 elif event.type == pygame.MOUSEBUTTONUP and not getattr(event, 'touch', False):
                     self._pressed_pos = None
-                    touch_pos = event.pos
+                    touch_pos = (event.pos[0] - self._view_ox, event.pos[1])
 
             _t0 = pygame.time.get_ticks()
             if self.state == 'menu':
