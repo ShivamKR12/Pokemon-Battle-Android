@@ -15,16 +15,16 @@ class UI:
     - Crisp click SFX callback on every action tap
     """
 
-    def __init__(self, monster, player_monsters, simple_surfs, get_input, on_click=None):
+    def __init__(self, monster, player_monsters, simple_surfs, get_input, on_click=None, safe_insets=(0, 0, 0, 0)):
         self.display_surface = pygame.display.get_surface()
         self.font = pygame.font.Font(None, 32)
         self.small_font = pygame.font.Font(None, 24)
-        self.left = WINDOW_WIDTH / 2 - 100
-        self.top = WINDOW_HEIGHT / 2 + 50
+        self.safe_insets = tuple(safe_insets) if safe_insets else (0, 0, 0, 0)
         self.monster = monster
         self.simple_surfs = simple_surfs
         self.get_input = get_input
         self.on_click = on_click
+        self.recompute_layout(self.display_surface, self.safe_insets)
 
         # UI Config
         self.general_options = ['attack', 'heal', 'switch', 'escape']
@@ -35,20 +35,29 @@ class UI:
         self.available_monsters = [m for m in self.player_monsters if m != self.monster and m.health > 0]
         self.switch_index = 0
 
-        # Touch layout rectangles (kept identical so zero overlap with monsters/VFX!)
-        self.quad_rect = pygame.Rect(self.left + 40, self.top + 60, 400, 200)
-        self.switch_rect = pygame.Rect(self.left + 40, self.top - 140, 400, 400)
         self._text_cache = {}
         self._pressed_idx = -1
         self._press_until = 0
 
-        # Subtle color accents per general action
+        # Fresh sunlit color accents per general action (soft sky-aligned elevation lips, zero dark black!)
         self._option_colors = {
-            'attack': ((232, 92, 74), (146, 42, 34), (255, 255, 255)),
-            'heal': ((68, 178, 108), (34, 106, 62), (255, 255, 255)),
-            'switch': ((64, 148, 224), (32, 82, 140), (255, 255, 255)),
-            'escape': ((126, 138, 154), (72, 82, 96), (255, 255, 255)),
+            'attack': ((232, 96, 84), (176, 62, 54), (255, 255, 255)),
+            'heal': ((74, 186, 110), (48, 138, 78), (255, 255, 255)),
+            'switch': ((74, 158, 222), (48, 112, 168), (255, 255, 255)),
+            'escape': ((146, 166, 184), (104, 124, 142), (255, 255, 255)),
         }
+
+    def recompute_layout(self, display_surface, safe_insets=(0, 0, 0, 0)):
+        self.display_surface = display_surface
+        self.safe_insets = tuple(safe_insets) if safe_insets else (0, 0, 0, 0)
+        dw, dh = self.display_surface.get_size()
+        sl, _st, sr, sb = self.safe_insets
+        # Anchor cleanly near right half inside safe cutout bounds
+        cx_shift = max(0, (dw - WINDOW_WIDTH) // 2)
+        self.left = min(dw - sr - 462, max(sl + 20, WINDOW_WIDTH / 2 - 100 + cx_shift))
+        self.top = dh / 2 + 50 - sb
+        self.quad_rect = pygame.Rect(int(self.left + 40), int(self.top + 60), 400, 200)
+        self.switch_rect = pygame.Rect(int(self.left + 40), int(self.top - 140), 400, 400)
 
     def _render_text(self, text, color, font=None):
         f = font or self.font
@@ -153,9 +162,10 @@ class UI:
             self.display_surface.blit(stxt, stxt.get_rect(center=(face.centerx, face.centery + 13)))
 
     def quad_select(self, options):
-        # Soft translucent container backing (keeps tiles cleanly grouped without heaviness)
-        pygame.draw.rect(self.display_surface, (242, 246, 252), self.quad_rect, 0, 12)
-        pygame.draw.rect(self.display_surface, (36, 58, 92), self.quad_rect, 3, 12)
+        # Soft sunlit frosted white container matching bg.png sky/meadow!
+        pygame.draw.rect(self.display_surface, (168, 206, 222), self.quad_rect.move(0, 4), 0, 12)
+        pygame.draw.rect(self.display_surface, (250, 254, 255), self.quad_rect, 0, 12)
+        pygame.draw.rect(self.display_surface, (74, 148, 198), self.quad_rect, 3, 12)
 
         now = pygame.time.get_ticks()
         active_p = self._pressed_idx if now < self._press_until else -1
@@ -164,23 +174,24 @@ class UI:
             opt = options[i]
             rect = self._cell_rect(i)
             if self.state == 'general':
-                bg, lip, tc = self._option_colors.get(opt, ((64, 92, 132), (34, 52, 78), (255, 255, 255)))
+                bg, lip, tc = self._option_colors.get(opt, ((74, 158, 222), (48, 112, 168), (255, 255, 255)))
                 self._draw_tactile_tile(rect, opt, bg, lip, tc, pressed=(i == active_p))
             else:
                 adata = ABILITIES_DATA.get(opt, {})
                 elem = adata.get('element', 'normal')
                 dmg = adata.get('damage', '')
                 elem_col = {
-                    'fire': ((236, 118, 56), (146, 62, 22)),
-                    'water': ((64, 162, 228), (32, 92, 146)),
-                    'plant': ((74, 178, 112), (36, 108, 62)),
-                }.get(elem, ((96, 116, 148), (48, 62, 86)))
+                    'fire': ((238, 122, 66), (182, 82, 36)),
+                    'water': ((72, 168, 232), (46, 118, 174)),
+                    'plant': ((78, 184, 114), (48, 134, 78)),
+                }.get(elem, ((124, 148, 176), (86, 108, 134)))
                 sub = f"{elem.capitalize()} • {dmg}" if dmg else elem.capitalize()
                 self._draw_tactile_tile(rect, opt, elem_col[0], elem_col[1], (255, 255, 255), pressed=(i == active_p), sub_label=sub)
 
     def switch(self):
-        pygame.draw.rect(self.display_surface, (242, 246, 252), self.switch_rect, 0, 12)
-        pygame.draw.rect(self.display_surface, (36, 58, 92), self.switch_rect, 3, 12)
+        pygame.draw.rect(self.display_surface, (168, 206, 222), self.switch_rect.move(0, 4), 0, 12)
+        pygame.draw.rect(self.display_surface, (250, 254, 255), self.switch_rect, 0, 12)
+        pygame.draw.rect(self.display_surface, (74, 148, 198), self.switch_rect, 3, 12)
 
         now = pygame.time.get_ticks()
         active_p = self._pressed_idx if now < self._press_until else -1
@@ -197,8 +208,8 @@ class UI:
             )
             if not self.switch_rect.collidepoint(item_rect.center):
                 continue
-            bg = (224, 238, 255) if i != active_p else (255, 232, 132)
-            lip = (68, 104, 152)
+            bg = (232, 245, 255) if i != active_p else (196, 232, 255)
+            lip = (96, 152, 196)
             face = item_rect.move(0, 3 if i == active_p else 0)
             if i != active_p:
                 pygame.draw.rect(self.display_surface, lip, item_rect.move(0, 3), 0, 10)
@@ -207,31 +218,32 @@ class UI:
 
             simple_surf = self.simple_surfs[m.name]
             self.display_surface.blit(simple_surf, simple_surf.get_rect(center=(face.left + 54, face.centery)))
-            name_surf = self._render_text(m.name, (24, 38, 62))
+            name_surf = self._render_text(m.name, (34, 62, 92))
             self.display_surface.blit(name_surf, name_surf.get_rect(midleft=(face.left + 104, face.centery - 10)))
             hp_rect = pygame.Rect(face.left + 104, face.centery + 8, face.width - 124, 12)
-            pygame.draw.rect(self.display_surface, (70, 82, 102), hp_rect, 0, 5)
+            pygame.draw.rect(self.display_surface, (206, 224, 236), hp_rect, 0, 5)
             self.draw_bar(hp_rect, m.health, m.max_health)
 
     def stats(self):
-        rect = pygame.Rect(self.left, self.top, 250, 80)
-        pygame.draw.rect(self.display_surface, COLORS['white'], rect, 0, 8)
-        pygame.draw.rect(self.display_surface, (36, 58, 92), rect, 3, 8)
+        rect = pygame.Rect(int(self.left), int(self.top), 250, 80)
+        pygame.draw.rect(self.display_surface, (168, 206, 222), rect.move(0, 4), 0, 10)
+        pygame.draw.rect(self.display_surface, (252, 254, 255), rect, 0, 10)
+        pygame.draw.rect(self.display_surface, (74, 148, 198), rect, 3, 10)
 
-        name_surf = self._render_text(self.monster.name, COLORS['black'])
+        name_surf = self._render_text(self.monster.name, (34, 62, 92))
         name_rect = name_surf.get_rect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
         self.display_surface.blit(name_surf, name_rect)
 
         health_rect = pygame.Rect(name_rect.left, name_rect.bottom + 10, rect.width * 0.9, 18)
-        pygame.draw.rect(self.display_surface, COLORS['gray'], health_rect, 0, 5)
+        pygame.draw.rect(self.display_surface, (214, 228, 238), health_rect, 0, 6)
         self.draw_bar(health_rect, self.monster.health, self.monster.max_health)
 
     def draw_bar(self, rect, value, max_value):
         ratio = rect.width / max(1, max_value)
         pct = max(0.0, min(1.0, value / max(1, max_value)))
-        col = (68, 198, 98) if pct > 0.5 else ((242, 192, 56) if pct > 0.25 else COLORS['red'])
+        col = (74, 196, 106) if pct > 0.5 else ((238, 168, 68) if pct > 0.25 else (232, 92, 82))
         progress_rect = pygame.Rect(rect.topleft, (max(0, int(value * ratio)), rect.height))
-        pygame.draw.rect(self.display_surface, col, progress_rect, 0, 5)
+        pygame.draw.rect(self.display_surface, col, progress_rect, 0, 6)
 
     def update(self):
         self.available_monsters = [m for m in self.player_monsters if m != self.monster and m.health > 0]
@@ -263,20 +275,21 @@ class OpponentUI:
 
     def draw(self):
         rect = _move_rect(pygame.Rect((0, 0), (250, 80)), bottomright=(self.monster.rect.left - 20, self.monster.rect.centery))
-        if rect.left < 10:
+        if rect.left < 16:
             rect = _move_rect(pygame.Rect((0, 0), (250, 80)), midbottom=(self.monster.rect.centerx, self.monster.rect.top - 20))
 
-        pygame.draw.rect(self.display_surface, COLORS['white'], rect, 0, 8)
-        pygame.draw.rect(self.display_surface, (36, 58, 92), rect, 3, 8)
+        pygame.draw.rect(self.display_surface, (168, 206, 222), rect.move(0, 4), 0, 10)
+        pygame.draw.rect(self.display_surface, (252, 254, 255), rect, 0, 10)
+        pygame.draw.rect(self.display_surface, (74, 148, 198), rect, 3, 10)
 
-        name_surf = self._render_text(self.monster.name, COLORS['black'])
+        name_surf = self._render_text(self.monster.name, (34, 62, 92))
         name_rect = name_surf.get_rect(topleft=rect.topleft + pygame.Vector2(rect.width * 0.05, 12))
         self.display_surface.blit(name_surf, name_rect)
 
         health_rect = pygame.Rect(name_rect.left, name_rect.bottom + 10, rect.width * 0.9, 18)
         ratio = health_rect.width / max(1, self.monster.max_health)
         pct = max(0.0, min(1.0, self.monster.health / max(1, self.monster.max_health)))
-        col = (68, 198, 98) if pct > 0.5 else ((242, 192, 56) if pct > 0.25 else COLORS['red'])
+        col = (74, 196, 106) if pct > 0.5 else ((238, 168, 68) if pct > 0.25 else (232, 92, 82))
         progress_rect = pygame.Rect(health_rect.topleft, (max(0, int(self.monster.health * ratio)), health_rect.height))
-        pygame.draw.rect(self.display_surface, COLORS['gray'], health_rect, 0, 5)
-        pygame.draw.rect(self.display_surface, col, progress_rect, 0, 5)
+        pygame.draw.rect(self.display_surface, (214, 228, 238), health_rect, 0, 6)
+        pygame.draw.rect(self.display_surface, col, progress_rect, 0, 6)

@@ -1,5 +1,9 @@
 # Changelog — `Pokemon-Battle-Android`
 
+## [2.3.0] - 2027-01-02
+- Added `DISPLAY: IMMERSIVE / FIT` edge-to-edge canvas setting with cover-scaled arena background and Android `DisplayCutout` safe-area insets.
+- Overhauled all menus, settings, pause, victory/game-over cards, buttons, and social icons to a bright sunlit sky/white/meadow palette (removed forced gold & dark navy).
+
 All notable changes to this project are documented in this file.
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versioning follows [Semantic Versioning](https://semver.org/).
 
